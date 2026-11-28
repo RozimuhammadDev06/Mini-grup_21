@@ -2,7 +2,21 @@ from decimal import Decimal
 
 from rest_framework.test import APITestCase
 
-from core.models import Address, Category, Price, Product, ProductImage, ProductVariant, Unit, User, WishlistItem
+from core.models import (
+    Address,
+    Category,
+    Order,
+    OrderItem,
+    OrderStatusHistory,
+    Payment,
+    Price,
+    Product,
+    ProductImage,
+    ProductVariant,
+    Unit,
+    User,
+    WishlistItem,
+)
 
 
 class PasswordTests(APITestCase):
@@ -156,3 +170,59 @@ class WishlistTests(APITestCase):
         WishlistItem.objects.create(user=self.other, product=self.product)
         self.assertEqual(self.client.get(self.url).data["count"], 0)
         self.assertEqual(self.client.delete(f"{self.url}{self.product.pk}/").status_code, 404)
+
+
+class OrderTests(APITestCase):
+    url = "/api/v1/users/me/orders/"
+
+    def setUp(self):
+        self.user = User.objects.create_user("ali", password="x-12345678")
+        self.other = User.objects.create_user("vali", password="x-12345678")
+        category = Category.objects.create(slug="cat", name_uz="Kat", name_ru="Kat")
+        unit = Unit.objects.create(code="qop", name_ru="qop")
+        cement = Product.objects.create(sku="SKU1", category=category, unit=unit, name_uz="Sement", name_ru="Sement", slug="sement")
+        brick = Product.objects.create(sku="SKU2", category=category, unit=unit, name_uz="G'isht", name_ru="G'isht", slug="gisht")
+        self.delivered = self.make_order(self.user, cement, "delivered", "ZK-000001")
+        self.new = self.make_order(self.user, brick, "new", "ZK-000002")
+        self.foreign = self.make_order(self.other, cement, "new", "ZK-000003")
+        self.client.force_authenticate(self.user)
+
+    @staticmethod
+    def make_order(user, product, status, number):
+        variant = ProductVariant.objects.create(product=product, sku=f"VAR-{number}", is_default=True)
+        order = Order.objects.create(order_number=number, user=user, status=status, subtotal=Decimal("200000"),
+                                     total=Decimal("200000"), delivery_method="courier")
+        OrderItem.objects.create(order=order, variant=variant, product_name_snapshot=product.name_uz, sku_snapshot=variant.sku,
+                                 quantity=2, unit_price=Decimal("100000"), line_total=Decimal("200000"))
+        return order
+
+    def test_only_own_orders(self):
+        r = self.client.get(self.url)
+        self.assertEqual(r.data["count"], 2)
+        self.assertNotIn("ZK-000003", [o["order_number"] for o in r.data["results"]])
+
+    def test_list_fields(self):
+        row = self.client.get(self.url, {"status": "delivered"}).data["results"][0]
+        self.assertEqual(row["status_display"], "Yetkazildi")
+        self.assertEqual(row["items_count"], 1)
+        self.assertEqual(Decimal(row["total"]), Decimal("200000"))
+
+    def test_filters_and_search(self):
+        self.assertEqual(self.client.get(self.url, {"status": "new"}).data["count"], 1)
+        self.assertEqual(self.client.get(self.url, {"search": "Sement"}).data["count"], 1)
+        self.assertEqual(self.client.get(self.url, {"search": "ZK-000002"}).data["count"], 1)
+        self.assertEqual(self.client.get(self.url, {"date_from": "2999-01-01"}).data["count"], 0)
+
+    def test_detail(self):
+        Payment.objects.create(order=self.delivered, method="click", amount=Decimal("200000"), status="paid")
+        OrderStatusHistory.objects.create(order=self.delivered, to_status="delivered")
+        r = self.client.get(f"{self.url}{self.delivered.pk}/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data["items"][0]["product_name"], "Sement")
+        self.assertEqual(r.data["payments"][0]["method"], "click")
+        self.assertEqual(r.data["status_history"][0]["to_status"], "delivered")
+
+    def test_foreign_order_hidden_and_read_only(self):
+        self.assertEqual(self.client.get(f"{self.url}{self.foreign.pk}/").status_code, 404)
+        self.assertEqual(self.client.delete(f"{self.url}{self.delivered.pk}/").status_code, 405)
+        self.assertEqual(self.client.post(self.url, {}).status_code, 405)

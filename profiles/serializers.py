@@ -6,7 +6,17 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from core.models import Address, PriceType, Product, User, WishlistItem
+from core.models import (
+    Address,
+    Order,
+    OrderItem,
+    OrderStatusHistory,
+    Payment,
+    PriceType,
+    Product,
+    User,
+    WishlistItem,
+)
 
 PHONE_RE = re.compile(r"^\+998\d{9}$")
 LANGUAGES = ("uz", "ru", "en")
@@ -150,3 +160,54 @@ class WishlistItemSerializer(serializers.ModelSerializer):
         if WishlistItem.objects.filter(user=self.context["request"].user, product=product).exists():
             raise serializers.ValidationError("Bu mahsulot allaqachon wishlistda mavjud.")
         return product
+
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    product_name = serializers.CharField(source="product_name_snapshot", read_only=True)
+    sku = serializers.CharField(source="sku_snapshot", read_only=True)
+
+    class Meta:
+        model = OrderItem
+        fields = ["id", "variant", "product_name", "sku", "quantity", "unit_price", "discount_amount", "line_total"]
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    method_display = serializers.CharField(source="get_method_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = ["id", "method", "method_display", "status", "status_display", "amount", "currency", "paid_at"]
+
+
+class StatusHistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OrderStatusHistory
+        fields = ["from_status", "to_status", "comment", "created_at"]
+
+
+class OrderListSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    items_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = [
+            "id", "order_number", "status", "status_display", "items_count",
+            "subtotal", "discount_total", "delivery_fee", "total", "delivery_method", "created_at",
+        ]
+
+    def get_items_count(self, obj) -> int:
+        return len(obj.items.all())
+
+
+class OrderDetailSerializer(OrderListSerializer):
+    items = OrderItemSerializer(many=True, read_only=True)
+    payments = PaymentSerializer(many=True, read_only=True)
+    status_history = StatusHistorySerializer(many=True, read_only=True)
+
+    class Meta(OrderListSerializer.Meta):
+        fields = OrderListSerializer.Meta.fields + [
+            "customer_comment", "delivery_address_snapshot", "delivery_date", "delivery_time_slot",
+            "cancelled_at", "cancel_reason", "items", "payments", "status_history",
+        ]

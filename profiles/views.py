@@ -7,10 +7,13 @@ from rest_framework.generics import RetrieveUpdateAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.models import Address, WishlistItem
+from core.models import Address, Order, WishlistItem
 
+from .filters import OrderFilter
 from .serializers import (
     AddressSerializer,
+    OrderDetailSerializer,
+    OrderListSerializer,
     PasswordChangeSerializer,
     ProfileSerializer,
     WishlistItemSerializer,
@@ -110,3 +113,22 @@ class WishlistViewSet(
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+
+@extend_schema(tags=["buyurtmalar"])
+class OrderViewSet(viewsets.ReadOnlyModelViewSet):
+    filterset_class = OrderFilter
+    search_fields = ["order_number", "items__product_name_snapshot", "items__sku_snapshot"]
+    ordering_fields = ["created_at", "total", "status"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Order.objects.none()
+        return (
+            Order.objects.filter(user=self.request.user)
+            .prefetch_related("items", "payments", "status_history")
+            .distinct()
+        )
+
+    def get_serializer_class(self):
+        return OrderDetailSerializer if self.action == "retrieve" else OrderListSerializer
