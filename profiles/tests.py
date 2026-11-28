@@ -1,6 +1,8 @@
+from decimal import Decimal
+
 from rest_framework.test import APITestCase
 
-from core.models import User
+from core.models import Address, Category, Price, Product, ProductImage, ProductVariant, Unit, User, WishlistItem
 
 
 class PasswordTests(APITestCase):
@@ -74,3 +76,83 @@ class ProfileTests(APITestCase):
         self.assertEqual(self.client.patch(self.url, {"phone": "+998909998877"}, format="json").status_code, 400)
         self.assertEqual(self.client.patch(self.url, {"email": "BAND@example.com"}, format="json").status_code, 400)
         self.assertEqual(self.client.patch(self.url, {"language": "de"}, format="json").status_code, 400)
+
+
+class AddressTests(APITestCase):
+    url = "/api/v1/users/me/addresses/"
+    data = {"region": "Toshkent", "city": "Toshkent", "district": "Chilonzor", "street": "Bunyodkor", "house": "1"}
+
+    def setUp(self):
+        self.user = User.objects.create_user("ali", password="x-12345678")
+        self.other = User.objects.create_user("vali", password="x-12345678")
+        self.client.force_authenticate(self.user)
+
+    def test_crud_and_first_is_default(self):
+        r = self.client.post(self.url, self.data)
+        self.assertEqual(r.status_code, 201)
+        self.assertTrue(r.data["is_default"])
+        pk = r.data["id"]
+        self.assertEqual(self.client.patch(f"{self.url}{pk}/", {"street": "Navoiy"}).data["street"], "Navoiy")
+        self.assertEqual(self.client.get(self.url).data["count"], 1)
+        self.assertEqual(self.client.delete(f"{self.url}{pk}/").status_code, 204)
+
+    def test_set_default_keeps_single_default(self):
+        a = self.client.post(self.url, self.data).data["id"]
+        b = self.client.post(self.url, {**self.data, "street": "Boshqa"}).data["id"]
+        self.assertFalse(Address.objects.get(pk=b).is_default)
+        self.assertEqual(self.client.post(f"{self.url}{b}/set-default/").status_code, 200)
+        self.assertTrue(Address.objects.get(pk=b).is_default)
+        self.assertFalse(Address.objects.get(pk=a).is_default)
+
+    def test_cannot_unset_default_directly(self):
+        a = self.client.post(self.url, self.data).data["id"]
+        self.assertEqual(self.client.patch(f"{self.url}{a}/", {"is_default": False}).status_code, 400)
+
+    def test_deleting_default_promotes_another(self):
+        a = self.client.post(self.url, self.data).data["id"]
+        b = self.client.post(self.url, {**self.data, "street": "Boshqa"}).data["id"]
+        self.client.delete(f"{self.url}{a}/")
+        self.assertTrue(Address.objects.get(pk=b).is_default)
+
+    def test_other_users_address_hidden(self):
+        addr = Address.objects.create(user=self.other, **self.data)
+        self.assertEqual(self.client.get(f"{self.url}{addr.pk}/").status_code, 404)
+        self.assertEqual(self.client.delete(f"{self.url}{addr.pk}/").status_code, 404)
+
+    def test_validation(self):
+        self.assertEqual(self.client.post(self.url, {"region": "x"}).status_code, 400)
+        self.assertEqual(self.client.post(self.url, {**self.data, "latitude": "95"}).status_code, 400)
+
+
+class WishlistTests(APITestCase):
+    url = "/api/v1/users/me/wishlist/"
+
+    def setUp(self):
+        self.user = User.objects.create_user("ali", password="x-12345678")
+        self.other = User.objects.create_user("vali", password="x-12345678")
+        category = Category.objects.create(slug="cat", name_uz="Kat", name_ru="Kat")
+        unit = Unit.objects.create(code="sht", name_ru="sht")
+        self.product = Product.objects.create(sku="SKU1", category=category, unit=unit, name_uz="Sement", name_ru="Sement", slug="sement")
+        variant = ProductVariant.objects.create(product=self.product, sku="VAR1", is_default=True)
+        Price.objects.create(variant=variant, price=Decimal("150000"))
+        ProductImage.objects.create(product=self.product, image_url="https://img.example.com/a.jpg", is_main=True)
+        self.inactive = Product.objects.create(sku="SKU2", category=category, unit=unit, name_uz="Eski", name_ru="Eski", slug="eski", is_active=False)
+        self.client.force_authenticate(self.user)
+
+    def test_add_list_remove_and_duplicate(self):
+        self.assertEqual(self.client.post(self.url, {"product_id": self.product.pk}).status_code, 201)
+        self.assertEqual(self.client.post(self.url, {"product_id": self.product.pk}).status_code, 400)
+        item = self.client.get(self.url).data["results"][0]
+        self.assertEqual(item["product"]["image_url"], "https://img.example.com/a.jpg")
+        self.assertEqual(Decimal(str(item["product"]["price"])), Decimal("150000"))
+        self.assertEqual(self.client.delete(f"{self.url}{self.product.pk}/").status_code, 204)
+        self.assertEqual(WishlistItem.objects.count(), 0)
+
+    def test_unknown_or_inactive_product(self):
+        self.assertEqual(self.client.post(self.url, {"product_id": 99999}).status_code, 400)
+        self.assertEqual(self.client.post(self.url, {"product_id": self.inactive.pk}).status_code, 400)
+
+    def test_other_users_items_hidden(self):
+        WishlistItem.objects.create(user=self.other, product=self.product)
+        self.assertEqual(self.client.get(self.url).data["count"], 0)
+        self.assertEqual(self.client.delete(f"{self.url}{self.product.pk}/").status_code, 404)
