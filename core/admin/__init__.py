@@ -2,7 +2,7 @@
 from django.apps import apps
 from django.contrib import admin
 
-from .wishlist import wishlist
+from .wishlist import wishlist  # noqa: F401
 from .catalog import katalog
 from .common import umumiy
 from .discount import chegirmalar

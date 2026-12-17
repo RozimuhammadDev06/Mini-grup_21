@@ -29,6 +29,7 @@ from core.models.wishlist.wishlist import (  # noqa: F401
     Cart,
     CartItem,
     WishlistItem,
+    ComparisonItem,
 )
 from core.models.order.buyurtmalar import (  # noqa: F401
     DeliveryZone,
