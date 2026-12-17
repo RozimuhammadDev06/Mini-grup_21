@@ -1,4 +1,4 @@
-# 5.4 Wishlist va savat
+# 5.4 Wishlist, savat va mahsulotlarni solishtirish
 from django.db import models
 
 from core.models.base.asosiy import CustomerType, TimestampedUpdatedModel
@@ -31,3 +31,18 @@ class WishlistItem(models.Model):
 
     class Meta:
         unique_together = ("user", "product")
+
+
+class ComparisonItem(models.Model):
+    """Foydalanuvchi solishtirish uchun tanlagan mahsulot (3.5 Product Comparison)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="comparison_items")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="compared_by")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "product")
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"{self.user} — {self.product}"
