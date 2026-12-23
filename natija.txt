@@ -1,0 +1,71 @@
+Creating test database for alias 'default'...
+.......................................F..E.EEEEE.
+======================================================================
+ERROR: test_categories_have_children_and_counts (homepage_api.tests.HomepageTests.test_categories_have_children_and_counts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\User\Project3\homepage_api\tests.py", line 100, in test_categories_have_children_and_counts
+    data = self.client.get(URL, {"sections": "categories"}).data["categories"]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'HttpResponseNotFound' object has no attribute 'data'
+
+======================================================================
+ERROR: test_prices_and_discounts (homepage_api.tests.HomepageTests.test_prices_and_discounts)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\User\Project3\homepage_api\tests.py", line 82, in test_prices_and_discounts
+    data = self.client.get(URL).data
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'HttpResponseNotFound' object has no attribute 'data'
+
+======================================================================
+ERROR: test_recommended_for_user_prefers_wishlist_category (homepage_api.tests.HomepageTests.test_recommended_for_user_prefers_wishlist_category)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\User\Project3\homepage_api\tests.py", line 116, in test_recommended_for_user_prefers_wishlist_category
+    data = self.client.get(URL + "recommended-products/").data
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'HttpResponseNotFound' object has no attribute 'data'
+
+======================================================================
+ERROR: test_section_endpoints_are_paginated (homepage_api.tests.HomepageTests.test_section_endpoints_are_paginated)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\User\Project3\homepage_api\tests.py", line 111, in test_section_endpoints_are_paginated
+    data = self.client.get(URL + "new-arrivals/", {"page_size": 1}).data
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'HttpResponseNotFound' object has no attribute 'data'
+
+======================================================================
+ERROR: test_sections_and_limit_params (homepage_api.tests.HomepageTests.test_sections_and_limit_params)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\User\Project3\homepage_api\tests.py", line 91, in test_sections_and_limit_params
+    data = self.client.get(URL, {"sections": "categories,top_brands,bogus", "limit": "abc"}).data
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'HttpResponseNotFound' object has no attribute 'data'
+
+======================================================================
+ERROR: test_special_offers_and_news (homepage_api.tests.HomepageTests.test_special_offers_and_news)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\User\Project3\homepage_api\tests.py", line 105, in test_special_offers_and_news
+    data = self.client.get(URL, {"sections": "latest_news,special_offers"}).data
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'HttpResponseNotFound' object has no attribute 'data'
+
+======================================================================
+FAIL: test_all_endpoints_are_public_and_ok (homepage_api.tests.HomepageTests.test_all_endpoints_are_public_and_ok)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\User\Project3\homepage_api\tests.py", line 68, in test_all_endpoints_are_public_and_ok
+    self.assertEqual(self.client.get(URL + path).status_code, 200, path)
+AssertionError: 404 != 200 : 
+
+----------------------------------------------------------------------
+Ran 50 tests in 71.289s
+
+FAILED (failures=1, errors=6)
+Destroying test database for alias 'default'...
+Found 50 test(s).
+System check identified no issues (0 silenced).
